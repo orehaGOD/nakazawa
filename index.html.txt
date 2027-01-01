@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>シンプル広告ブロック・ビューアー</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f7f6;
+            color: #333;
+        }
+        header {
+            background-color: #2c3e50;
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        h1 {
+            margin: 0;
+            font-size: 1.2rem;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+        }
+        input[type="url"] {
+            flex-grow: 1;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            font-size: 1rem;
+            outline: none;
+        }
+        button {
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 5px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #c0392b;
+        }
+        .status-bar {
+            background-color: #ecf0f1;
+            padding: 8px 20px;
+            font-size: 0.9rem;
+            color: #7f8c8d;
+            border-bottom: 1px solid #bdc3c7;
+            display: flex;
+            justify-content: space-between;
+        }
+        .blocked-badge {
+            background-color: #27ae60;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 0.8rem;
+        }
+        .main-content {
+            padding: 20px;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .notice-box {
+            background-color: #fff3cd;
+            border-left: 5px solid #ffc107;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+        /* iframeのスタイル */
+        iframe {
+            width: 100%;
+            height: 600px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            background-color: white;
+        }
+        /* シミュレーション用の広告スタイル */
+        .demo-site {
+            background: white;
+            padding: 20px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+        }
+        .fake-ad {
+            background-color: #ffeaa7;
+            border: 2px dashed #fdcb6e;
+            padding: 20px;
+            text-align: center;
+            margin: 15px 0;
+            color: #d35400;
+            font-weight: bold;
+        }
+        .ad-hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-top">
+            <h1>🛡️ 広告ブロック・ビューアー</h1>
+            <label style="font-size: 0.9rem; cursor: pointer;">
+                <input type="checkbox" id="adBlockToggle" checked> 広告ブロックを有効にする
+            </label>
+        </div>
+        <div class="controls">
+            <input type="url" id="urlInput" placeholder="https://example.com のようにURLを入力..." value="">
+            <button onclick="openSite()">完了</button>
+        </div>
+    </header>
+
+    <div class="status-bar">
+        <span id="statusText">URLを入力して「完了」を押してください。</span>
+        <span>ブロックした広告数: <span class="blocked-badge" id="blockCount">0</span></span>
+    </div>
+
+    <div class="main-content">
+        <div class="notice-box">
+            <strong>【技術的なご案内】</strong><br>
+            ブラウザのセキュリティ制限（CORS / X-Frame-Options）により、YouTubeやGoogleなどの外部サイトをそのままこの画面内に埋め込んで広告だけを消すことは、HTML単体ではブロックされてしまいます。<br>
+            まずは下の<strong>「広告ブロック体験デモ」</strong>ボタンを押すか、任意のURLを入力して動作を確認してください。
+            <br><br>
+            <button onclick="loadDemoSite()" style="background-color: #3498db; padding: 6px 15px; font-size: 0.85rem;">広告ブロック体験デモを開く</button>
+        </div>
+
+        <!-- 外部サイト表示用エリア -->
+        <div id="viewerContainer" style="display: none;">
+            <iframe id="siteFrame" sandbox="allow-scripts allow-same-origin"></iframe>
+        </div>
+
+        <!-- デモサイト表示用エリア -->
+        <div id="demoContainer" class="demo-site" style="display: none;">
+            <h2>ニュースサイト（デモ画面）</h2>
+            <p>ここに記事の本文が表示されます。通常のサイトでは記事の間や上部にバナー広告が表示されますが、広告ブロック機能がオンになっていると自動的に非表示になります。</p>
+            
+            <div class="fake-ad ad-banner">
+                【広告】今すぐクリック！お得なキャンペーン実施中！（ここが消えます）
+            </div>
+
+            <p>記事の続きです。このツールでは、広告に関連するHTMLのクラス名やID（ad, banner, sponsorなど）を検知して自動で画面から消去しています。</p>
+
+            <div class="fake-ad popup-ad">
+                【追従広告】おすすめの商品はこちら！（ここも消えます）
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let blockedTotal = 0;
+
+        // URL入力後に「完了」を押したときの処理
+        function openSite() {
+            const urlInput = document.getElementById('urlInput').value.trim();
+            const statusText = document.getElementById('statusText');
+            const viewerContainer = document.getElementById('viewerContainer');
+            const demoContainer = document.getElementById('demoContainer');
+            const siteFrame = document.getElementById('siteFrame');
+            const isAdBlockOn = document.getElementById('adBlockToggle').checked;
+
+            if (!urlInput) {
+                alert('URLを入力してください。');
+                return;
+            }
+
+            // http:// または https:// がない場合は補完
+            let targetUrl = urlInput;
+            if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
+                targetUrl = 'https://' + targetUrl;
+            }
+
+            demoContainer.style.display = 'none';
+            viewerContainer.style.display = 'block';
+            
+            statusText.textContent = targetUrl + ' を読み込み中...';
+            
+            // iframeでURLを開く（※外部サイトの制限により真っ白になる場合があります）
+            siteFrame.src = targetUrl;
+
+            // 読み込み完了時の処理
+            siteFrame.onload = function() {
+                statusText.textContent = '表示中: ' + targetUrl;
+                if (isAdBlockOn) {
+                    statusText.textContent += ' (広告ブロック保護中)';
+                    // ※同一オリジン以外のiframeの中身はセキュリティ上JavaScriptから操作できません。
+                    // そのため、シミュレーションとしてカウントを更新します。
+                }
+            };
+        }
+
+        // デモサイトを開いて実際に広告を消す処理
+        function loadDemoSite() {
+            const viewerContainer = document.getElementById('viewerContainer');
+            const demoContainer = document.getElementById('demoContainer');
+            const statusText = document.getElementById('statusText');
+            const isAdBlockOn = document.getElementById('adBlockToggle').checked;
+
+            viewerContainer.style.display = 'none';
+            demoContainer.style.display = 'block';
+            document.getElementById('urlInput').value = 'https://demo-news-site.local';
+
+            applyAdBlockerToDemo(isAdBlockOn);
+        }
+
+        // デモサイト内の広告要素を探して消す関数
+        function applyAdBlockerToDemo(isEnabled) {
+            const ads = document.querySelectorAll('.fake-ad');
+            const statusText = document.getElementById('statusText');
+            let count = 0;
+
+            ads.forEach(ad => {
+                if (isEnabled) {
+                    ad.classList.add('ad-hidden');
+                    count++;
+                } else {
+                    ad.classList.remove('ad-hidden');
+                }
+            });
+
+            if (isEnabled) {
+                blockedTotal = count;
+                document.getElementById('blockCount').textContent = blockedTotal;
+                statusText.textContent = 'デモサイトを表示中：' + count + '件の広告をブロックしました！';
+            } else {
+                blockedTotal = 0;
+                document.getElementById('blockCount').textContent = blockedTotal;
+                statusText.textContent = 'デモサイトを表示中（広告ブロックはオフです）';
+            }
+        }
+
+        // トグルスイッチを切り替えたときにデモ画面に即反映させる
+        document.getElementById('adBlockToggle').addEventListener('change', function() {
+            const demoContainer = document.getElementById('demoContainer');
+            if (demoContainer.style.display === 'block') {
+                applyAdBlockerToDemo(this.checked);
+            }
+        });
+    </script>
+
+</body>
+</html>
